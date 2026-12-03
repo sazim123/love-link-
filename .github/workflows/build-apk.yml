@@ -11,18 +11,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Find project folder
+      - name: Find or unpack project
         id: find
         run: |
           echo "=== Files in repo root ==="
           ls -la
           S=$(find . -maxdepth 3 -name 'settings.gradle.kts' -not -path './.git/*' | head -1)
           if [ -z "$S" ]; then
-            echo "::error::settings.gradle.kts not found. Project files were not uploaded to the repo root."
+            Z=$(ls *.zip 2>/dev/null | head -1 || true)
+            if [ -n "$Z" ]; then
+              echo "Unpacking $Z ..."
+              mkdir -p project
+              unzip -q -o "$Z" -d project
+              S=$(find ./project -maxdepth 3 -name 'settings.gradle.kts' | head -1)
+            fi
+          fi
+          if [ -z "$S" ]; then
+            echo "::error::settings.gradle.kts not found and no project zip in repo root."
             exit 1
           fi
           D=$(dirname "$S")
           echo "Project folder: $D"
+          # optional online mode: google-services.json uploaded to repo root is copied into app/
+          if [ -f google-services.json ]; then
+            cp google-services.json "$D/app/google-services.json"
+            echo "google-services.json copied (online mode enabled)"
+          fi
           echo "dir=$D" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
